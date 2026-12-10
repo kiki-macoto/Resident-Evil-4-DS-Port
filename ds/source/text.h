@@ -119,7 +119,7 @@ enum { TEXT_WHITE, TEXT_GOLD, TEXT_RED, TEXT_GREY, TEXT_GREEN, TEXT_PINK };
 #define T_TOTAL        "TOTAL"
 #define T_PTAS         "%d PTAS"
 #define T_CAPTION      "RESIDENT EVIL 4"
-#define T_EDITION      "DS Edition Ver1.0"
+#define T_EDITION      "DS Edition Beta3"
 #define T_ITEMS        "ITEM SELECT"
 #define T_BS_LEON      "LEON"
 #define T_BS_ASHLEY    "ASHLEY"

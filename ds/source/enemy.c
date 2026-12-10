@@ -169,8 +169,7 @@ static int sees(const Enemies *s, const Enemy *e, const int t[3])
     int len = (int)sqrt64((u64)((s64)d[0] * d[0] + (s64)d[1] * d[1] + (s64)d[2] * d[2]));
     if (len <= 0)
         return 1;
-    for (int k = 0; k < 3; k++)
-        d[k] = divf32(d[k], len);
+    normalizef32((int32_t *)d);
     int hit[3];
     return !ground_raycast(s->ground, from, d, len - inttof32(3), hit, RAY_SHOT);
 }

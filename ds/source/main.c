@@ -65,6 +65,7 @@
 #include "stagesel_bin.h"
 #include "star_bin.h"
 #include "title_bin.h"
+#include "logo.h"
 
 static Model leon, gun, ganado;
 static Sheet hud, items, star, beam, spark;
@@ -1430,6 +1431,63 @@ enum { GUN_HOLSTERED, GUN_DRAWING, GUN_READY, GUN_HOLSTERING };
 #define STEP_UP     inttof32(3)
 #define LEON_RADIUS floattof32(2.5)
 #define LEON_HEIGHT inttof32(16)
+#define FALL_SEEN    inttof32(4)
+#define FALL_CHEST   inttof32(10)
+#define FALL_ABOVE   inttof32(8)
+#define FALL_STEP    inttof32(1)
+static int fall_clear(const int a[3], const int b[3])
+{
+    s64 dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+    int len = (int)sqrt64((u64)(dx * dx + dy * dy + dz * dz));
+    if (len <= FALL_STEP)
+        return 1;
+    int d[3] = { (int)((dx << 12) / len), (int)((dy << 12) / len), (int)((dz << 12) / len) }, hit[3];
+    return !ground_raycast(&stage_ground, a, d, len - FALL_STEP, hit, RAY_SHOT);
+}
+static int fall_ok(const int land[3], const int leon_at[3])
+{
+    int from[3] = { land[0], land[1] + FALL_SEEN, land[2] };
+    int to[3] = { leon_at[0], leon_at[1] + FALL_CHEST, leon_at[2] };
+    return land[1] <= leon_at[1] + FALL_ABOVE && fall_clear(from, to);
+}
+#define FALL_SLIP    floattof32(0.25)
+static int fall_walk(const int from[3], int tx, int tz, int both_ways, int out[3])
+{
+    int p[3] = { from[0], from[1], from[2] };
+    int dx = tx - p[0], dz = tz - p[2];
+    int len = (int)sqrt64((u64)((s64)dx * dx + (s64)dz * dz));
+    int done = 1;
+    for (int s = FALL_STEP; s < len + FALL_STEP; s += FALL_STEP)
+    {
+        int k = s < len ? s : len;
+        int ix = from[0] + (int)((s64)dx * k / len), iz = from[2] + (int)((s64)dz * k / len);
+        int x = ix, z = iz, f = p[1];
+        ground_collide(&stage_ground, &x, &z, p[1] + STEP_UP, p[1] + LEON_HEIGHT, LEON_RADIUS);
+        if (abs(x - ix) > FALL_SLIP || abs(z - iz) > FALL_SLIP || !ground_height(&stage_ground, x, z, p[1], STEP_UP, &f)
+            || (both_ways && f < p[1] - STEP_UP))
+        {
+            done = 0;
+            break;
+        }
+        p[0] = x;
+        p[1] = f;
+        p[2] = z;
+    }
+    if (out)
+        memcpy(out, p, sizeof(p));
+    return done;
+}
+static void treasure_fall(Drops *dr, int i, const int leon_at[3])
+{
+    Drop *t = &dr->d[i];
+    if (!t->active || !t->aloft)
+        return;
+    int end[3];
+    if (fall_ok(t->land, leon_at) && fall_walk(t->land, leon_at[0], leon_at[2], 0, end) && abs(end[1] - leon_at[1]) <= STEP_UP)
+        return;
+    fall_walk(leon_at, t->pos[0], t->pos[2], 1, end);
+    memcpy(t->land, end, sizeof(t->land));
+}
 
 #ifdef TEST_AUDIT
 #define AU_CELL  inttof32(2)
@@ -2983,6 +3041,7 @@ int main(void)
     vramSetBankD(VRAM_D_TEXTURE);
     vramSetBankE(VRAM_E_TEX_PALETTE);
     irqSet(IRQ_VBLANK, on_vblank);
+    logo_show();
 
     glInit();
     glEnable(GL_TEXTURE_2D);
@@ -3039,6 +3098,7 @@ int main(void)
         err_2d = sfx_init(sfx_bin, sfx_bin_size) * 1000;
     if (!err_2d)
         err_2d = music_init(music_bin, music_bin_size) * 10000;
+    logo_end();
     if (!err_2d)
         err_2d = vital_init(vitalbmp_bin, vitalbmp_bin_size, iconbmp_bin, iconbmp_bin_size) * 100000;
     if (!err_2d)
@@ -5052,6 +5112,8 @@ int main(void)
                 int kdrop = drops_raycast(&drops, kfrom, kdir, &kt);
                 if (kdrop >= 0)
                 {
+                    int at[3] = { leon_pos[0], leon_feet, leon_pos[2] };
+                    treasure_fall(&drops, kdrop, at);
                     drops_knock(&drops, kdrop);
                     sfx_play(SFX_ITEM_GET, 90, 64);
                     hits++;
@@ -5339,6 +5401,8 @@ int main(void)
                     }
                     else if (laser_drop >= 0 && laser_obj < 0)
                     {
+                        int at[3] = { leon_pos[0], leon_feet, leon_pos[2] };
+                        treasure_fall(&drops, laser_drop, at);
                         drops_knock(&drops, laser_drop);
                         impact_blood = 0;
                         sfx_play(SFX_ITEM_GET, 90, 64);
@@ -6655,6 +6719,11 @@ int main(void)
                 drops.d[i].land[0] = leon_pos[0] + sinLerp(leon_yaw) * TEST_KNOCK_AHEAD;
                 drops.d[i].land[1] = leon_feet;
                 drops.d[i].land[2] = leon_pos[2] + cosLerp(leon_yaw) * TEST_KNOCK_AHEAD;
+#else
+                {
+                    int at[3] = { leon_pos[0], leon_feet, leon_pos[2] };
+                    treasure_fall(&drops, i, at);
+                }
 #endif
                 drops_knock(&drops, i);
             }

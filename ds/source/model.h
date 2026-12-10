@@ -68,7 +68,9 @@ static inline int angle_to(int32_t y, int32_t x)
 {
     if (x == 0 && y == 0)
         return 0;
-    return (int)(((int64_t)atan2_f32(y, x) * DEGREES_IN_CIRCLE) / 25736);
+    const int32_t k = (int32_t)((double)DEGREES_IN_CIRCLE / 25736 * (1 << 30)) + 1;
+    int32_t a = atan2_f32(y, x);
+    return a >= 0 ? (int)(((int64_t)a * k) >> 30) : -(int)(((int64_t)-a * k) >> 30);
 }
 
 #endif
