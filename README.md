@@ -1,6 +1,6 @@
 
 
-# RE4 Zeebo Edition for Nintendo DS (Beta v2.2)
+# RE4 Zeebo Edition for Nintendo DS (Beta v3.0)
 
 <img width="480" height="272" alt="download" src="docs/PR.png" />
 
@@ -25,6 +25,7 @@ Zeebo 版のアーカイブから、モデル、アニメーション、テク�
 
 3D は DS のジオメトリエンジンで描き、上画面がゲーム画面、下画面が原作どおりのバイタル／アイテム画面（タッチ操作）です。
 MIDI の音楽は DS では鳴らせないため、変換時に Windows の MIDI 音源で録音して DS に入れています。
+(なお、この機能を活用して、BGMを様々なものに差し替えることもできます。）
 
 ## 現在の状態
 
